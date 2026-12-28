@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { exercisePublication } from './publication.mjs'
 import { unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -75,7 +76,7 @@ export async function exercise(browser, origin) {
   assert.equal(version.revision, 1)
   const second = await browser.newPage({ viewport: { width: 375, height: 812 } })
   second.setDefaultTimeout(8000)
-  await second.goto(origin)
+  await second.goto(origin + '/studio')
   await second.getByPlaceholder('请输入账号').fill('owner')
   await second.getByPlaceholder('请输入密码').fill(password)
   await second.getByRole('button', { name: '登录' }).click()
@@ -148,6 +149,7 @@ export async function exercise(browser, origin) {
   await second.getByText('已保存', { exact: true }).waitFor()
   await second.reload()
   await other.locator('table').waitFor()
+  await exercisePublication({ first, anon, write, url, origin, src, parent:note.id })
   await first.getByText(/退出登录/).click()
   await first.getByPlaceholder('请输入密码').waitFor()
   assert.equal((await request.get(src)).status(), 401)

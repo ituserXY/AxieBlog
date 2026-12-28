@@ -27,12 +27,14 @@ import { z } from 'zod'
 import { Database } from './db'
 import { PrivateGuard, digest, type OwnerRequest } from './auth'
 import { content } from './content'
+import { publish, preview, withdraw, publicFields } from './publication'
 
 const id = z.uuid()
 const revision = z.number().int().positive()
 const title = z.string().max(200)
 const empty = { type: 'doc', content: [{ type: 'paragraph' }] }
 const meta = {
+  post: { select: { ...publicFields, id: true, sourceRevision: true, live: true, generation: true } },
   id: true,
   parentId: true,
   title: true,
@@ -73,17 +75,35 @@ export class NotesController {
   private async write(req: OwnerRequest, run: (tx: Tx) => Promise<object>, body: unknown = req.body) {
     const key = req.owner + ':' + id.parse(req.get('Idempotency-Key'))
     const hash = digest(JSON.stringify([req.method, req.path, body]))
-    return this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM users WHERE id = ${req.owner}::uuid FOR UPDATE`
-      const prior = await tx.mutation.findUnique({ where: { key } })
-      if (prior) {
-        if (prior.digest !== hash) throw new ConflictException('请求键已使用')
-        return prior.result
-      }
-      const result = await run(tx)
-      await tx.mutation.create({ data: { key, digest: hash, result: JSON.parse(JSON.stringify(result)) } })
-      return result
-    })
+    return this.db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM users WHERE id = ${req.owner}::uuid FOR UPDATE`
+        const prior = await tx.mutation.findUnique({ where: { key } })
+        if (prior) {
+          if (prior.digest !== hash) throw new ConflictException('请求键已使用')
+          return prior.result
+        }
+        const result = await run(tx)
+        await tx.mutation.create({ data: { key, digest: hash, result: JSON.parse(JSON.stringify(result)) } })
+        return result
+      },
+      { timeout: 15000 },
+    )
+  }
+
+  @Post('notes/:id/preview')
+  preview(@Req() req: OwnerRequest, @Param('id') key: string) {
+    return preview(this.db, req.owner, id.parse(key), req.body)
+  }
+
+  @Post('notes/:id/publish')
+  publish(@Req() req: OwnerRequest, @Param('id') key: string) {
+    return this.write(req, (tx) => publish(tx, req.owner, id.parse(key), req.body))
+  }
+
+  @Post('posts/:id/withdraw')
+  withdraw(@Req() req: OwnerRequest, @Param('id') key: string) {
+    return this.write(req, (tx) => withdraw(tx, req.owner, id.parse(key), req.body))
   }
 
   @Get('notes')
@@ -161,7 +181,10 @@ export class NotesController {
         : req.body
       if (!next) throw new NotFoundException()
       const last = await tx.version.findFirst({ where: { noteId: key }, orderBy: { revision: 'desc' } })
-      if (rev || !last || old.revision === 2 || Date.now() - last.createdAt.getTime() >= 300000)
+      if (
+        last?.revision !== old.revision &&
+        (rev || !last || old.revision === 2 || Date.now() - last.createdAt.getTime() >= 300000)
+      )
         await tx.version.create({
           data: {
             noteId: key,
@@ -212,6 +235,8 @@ export class NotesController {
       if (!rows.some((n) => n.id === id.parse(key))) throw new NotFoundException()
       const ids = [key]
       for (const parent of ids) ids.push(...rows.filter((n) => n.parentId === parent).map((n) => n.id))
+      if (await tx.post.count({ where: { noteId: { in: ids }, live: true } }))
+        throw new ConflictException({ code: 'LIVE_POST' })
       return tx.note.updateMany({
         where: { ownerId, id: { in: ids } },
         data: { deletedAt: new Date(), batch: key },

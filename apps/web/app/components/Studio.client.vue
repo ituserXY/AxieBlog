@@ -37,10 +37,12 @@ import {
   ChevronRight,
   CloudCheck,
   Save,
+  Globe,
 } from 'lucide-vue-next'
 import './studio.css'
 
 type Row = {
+  post: import('@axie/contracts').Publication | null
   id: string
   title: string
   favorite: boolean
@@ -94,6 +96,7 @@ const shown = computed(() => {
       (n) =>
         (filter.value === '回收站' ? n.deletedAt : !n.deletedAt) &&
         (filter.value !== '收藏' || n.favorite) &&
+        (filter.value !== '已发布' || n.post?.live) &&
         (n.title || '无标题').toLowerCase().includes(term),
     )
     .map((n) => ({ ...n, level: 0 }))
@@ -141,7 +144,10 @@ async function api<T>(path: string, method = 'GET', body?: unknown, key = crypto
     body: body instanceof FormData ? body : JSON.stringify(body),
   })
   if (res.status === 401) user.value = ''
-  if (!res.ok) throw Object.assign(new Error('请求失败'), { status: res.status })
+  if (!res.ok) {
+    const detail=await res.json().catch(()=>({}))
+    throw Object.assign(new Error(detail.message || '请求失败'), { status: res.status, code:detail.code })
+  }
   return res.json()
 }
 async function action(fn: () => Promise<void>) {
@@ -151,7 +157,7 @@ async function action(fn: () => Promise<void>) {
   try {
     await fn()
   } catch (e: any) {
-    error.value =
+    error.value = e.code==='LIVE_POST' ? '此目录含公开文章，请先在发布管理中撤回。' :
       (
         {
           401: '请检查账号和密码，或重新登录。',
@@ -261,6 +267,16 @@ function navigate(fn: () => Promise<void>) {
     if (await save()) await fn()
   })
 }
+async function openPublication() {
+  const note = current.value!
+  const latest = await api<Note>('notes/' + note.id)
+  if (latest.revision !== note.revision) {
+    error.value = '另一端已更新笔记，请重新打开并核对正文后发布。'
+    return
+  }
+  note.post = latest.post
+  panel.value = 'publish'
+}
 async function create(parentId: string | null = null, copy = false) {
   const n = current.value
   const row = await api<Row>(
@@ -357,7 +373,7 @@ function sync() {
     void save()
     return
   }
-  if (document.hidden || !current.value) return
+  if (document.hidden || !current.value || panel.value) return
   const n = current.value
   void list()
     .then(() => {
@@ -435,12 +451,12 @@ onBeforeUnmount(() => {
     <div v-if="drawer" class="veil" @click="drawer = false" />
     <aside :class="{ open: drawer }">
       <div class="brand">
-        <BookOpen /> AxieBlog <button class="mobile" @click="drawer = false"><X /></button>
+        <BookOpen /> <a href="/" target="_blank" style="color:inherit;text-decoration:none">AxieBlog</a> <button class="mobile" @click="drawer = false"><X /></button>
       </div>
       <button class="primary" @click="navigate(() => create())"><Plus /> 新建笔记</button>
       <label class="search"><Search /><input v-model="search" placeholder="搜索标题" /></label>
       <button
-        v-for="(icon, name) in { 目录: BookOpen, 最近: Clock3, 收藏: Star, 回收站: Trash2 }"
+        v-for="(icon, name) in { 目录: BookOpen, 最近: Clock3, 收藏: Star, 已发布: Globe, 回收站: Trash2 }"
         :key="name"
         :class="{ selected: filter === name }"
         @click="
@@ -468,7 +484,7 @@ onBeforeUnmount(() => {
             })
           "
         >
-          <FileText /><span>{{ n.title || '无标题' }}</span
+          <Globe v-if="n.post?.live" aria-label="公开文章"/><FileText v-else/><span>{{ n.title || '无标题' }}</span
           ><template v-if="n.deletedAt"><RotateCcw />恢复</template>
         </button>
         <p v-if="!shown.length">暂无笔记</p>
@@ -497,6 +513,7 @@ onBeforeUnmount(() => {
           </button>
           <button title="历史版本" @click="navigate(() => mutate('history'))"><History /></button>
           <button title="移入回收站" @click="navigate(() => mutate('trash'))"><Trash2 /></button>
+          <button class="primary" style="padding:6px 10px" @click="navigate(openPublication)">{{current.post?.live?'发布管理':'发布'}}</button>
         </template>
       </header>
       <div v-if="error || conflict || failed" role="alert">
@@ -524,7 +541,7 @@ onBeforeUnmount(() => {
           @input="changed"
         />
         <small
-          ><LockKeyhole />仅自己可见　 ·　 {{ date(current.updatedAt) }}　 ·　 v{{ current.revision }}</small
+          ><LockKeyhole />{{current.post?.live?'已公开 v'+current.post.sourceRevision+' · 私人原稿':'仅自己可见'}}　 ·　 {{ date(current.updatedAt) }}　 ·　 v{{ current.revision }}</small
         >
         <div class="tools" @mousedown.prevent>
           <button title="撤销" @click="editor.chain().focus().undo().run()"><Undo2 /></button>
@@ -550,7 +567,8 @@ onBeforeUnmount(() => {
         </div>
         <EditorContent :editor="editor" />
       </article>
-      <div v-if="panel" class="overlay" @click.self="panel = ''">
+      <PublishPanel v-if="panel==='publish' && current" :key="current.id" :note="current" :request="api" @close="panel=''" @done="navigate(async()=>{await list();await load(current!.id)})"/>
+      <div v-else-if="panel" class="overlay" @click.self="panel = ''">
         <section class="dialog">
           <button style="float: right" @click="panel = ''"><X /></button>
           <template v-if="panel === 'move'"

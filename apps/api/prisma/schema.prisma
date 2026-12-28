@@ -45,10 +45,43 @@ model Note {
   deletedAt DateTime? @db.Timestamptz(3)
   batch     String?   @db.Uuid
   versions  Version[]
+  post      Post?
 
   @@index([ownerId, updatedAt])
   @@index([parentId])
   @@map("notes")
+}
+
+model Post {
+  id             String        @id @default(uuid()) @db.Uuid
+  noteId         String        @unique @db.Uuid
+  note           Note          @relation(fields: [noteId], references: [id])
+  slug           String        @unique
+  live           Boolean       @default(true)
+  generation     Int           @default(1)
+  sourceRevision Int
+  title          String
+  summary        String
+  category       String
+  tags           String[]
+  pinned         Boolean
+  body           Json
+  text           String
+  publishedAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+  images         PublicImage[]
+
+  @@index([live, publishedAt])
+  @@map("posts")
+}
+
+model PublicImage {
+  id     String @id @db.Uuid
+  postId String @db.Uuid
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  data   Bytes
+
+  @@map("public_images")
 }
 
 model Version {

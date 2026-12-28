@@ -5,6 +5,7 @@ import { ArgumentsHost, Catch } from '@nestjs/common'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { ZodError } from 'zod'
 import { Database } from './db'
+import { PublicController } from './publication'
 import { AuthController, PrivateGuard } from './auth'
 import { NotesController } from './notes'
 import { mkdir, writeFile, unlink } from 'node:fs/promises'
@@ -47,7 +48,7 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController, AuthController, NotesController],
+  controllers: [HealthController, AuthController, NotesController, PublicController],
   providers: [Database, PrivateGuard],
 })
 class AppModule {}
