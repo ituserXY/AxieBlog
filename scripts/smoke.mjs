@@ -14,9 +14,10 @@ const origin = port => 'http://127.0.0.1:' + port
 const health = '/api/v1/health/ready'
 
 async function serve(entry, port, extra, path) {
-  const child = spawn(process.execPath, [entry], {
+  const flags = port===18301 ? ['--import','./scripts/wechat-provider.fixture.mjs'] : []
+  const child = spawn(process.execPath, [...flags,entry], {
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), API_PORT: String(port),
-      UPLOAD_ROOT: root, ...extra },
+      UPLOAD_ROOT: root, WECHAT_APP_ID:'', WECHAT_APP_SECRET:'', ...extra },
     stdio: 'inherit'
   })
   children.push(child)
@@ -33,7 +34,7 @@ const test = await fixture()
 try {
   const api = 'apps/api/dist/main.js'
   for (const [port, extra, database, storage] of [
-    [18301, { DATABASE_URL: test.database, SITE_URL: origin(18300) }, true, true],
+    [18301, { DATABASE_URL: test.database, SITE_URL: origin(18300),WECHAT_APP_ID:'wx-fixture', WECHAT_APP_SECRET:'only-in-tests' }, true, true],
     [18302, { DATABASE_URL: test.database, UPLOAD_ROOT: 'package.json' }, true, false],
     [18303, { DATABASE_URL: 'postgresql://test:test@127.0.0.1:1/unavailable?connect_timeout=1' }, false, true]
   ]) {

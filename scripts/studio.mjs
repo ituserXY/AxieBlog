@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { exercisePublication } from './publication.mjs'
+import { exerciseMini } from './wechat.mjs'
 import { unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -150,6 +151,7 @@ export async function exercise(browser, origin) {
   await second.reload()
   await other.locator('table').waitFor()
   await exercisePublication({ first, anon, write, url, origin, src, parent:note.id })
+  await exerciseMini({first,password,write,url,src})
   await first.getByText(/退出登录/).click()
   await first.getByPlaceholder('请输入密码').waitFor()
   assert.equal((await request.get(src)).status(), 401)

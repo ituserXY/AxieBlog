@@ -25,7 +25,8 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { Database } from './db'
-import { PrivateGuard, digest, type OwnerRequest } from './auth'
+import { MiniAllowed, PrivateGuard, digest, type OwnerRequest } from './auth'
+import { simpleDocument } from './simple'
 import { content } from './content'
 import { publish, preview, withdraw, publicFields } from './publication'
 
@@ -106,15 +107,17 @@ export class NotesController {
     return this.write(req, (tx) => withdraw(tx, req.owner, id.parse(key), req.body))
   }
 
+  @MiniAllowed()
   @Get('notes')
   list(@Req() req: OwnerRequest) {
     return this.db.note.findMany({
-      where: { ownerId: req.owner },
+      where: { ownerId: req.owner, ...(req.mini ? { deletedAt: null } : {}) },
       select: meta,
       orderBy: { updatedAt: 'desc' },
     })
   }
 
+  @MiniAllowed()
   @Get('notes/:id')
   async get(@Req() req: OwnerRequest, @Param('id') key: string) {
     const note = await this.db.note.findFirst({
@@ -122,9 +125,10 @@ export class NotesController {
       select: { ...meta, doc: true },
     })
     if (!note) throw new NotFoundException()
-    return note
+    return { ...note, editable: simpleDocument.safeParse(note.doc).success }
   }
 
+  @MiniAllowed()
   @Post('notes')
   create(@Req() req: OwnerRequest, @Body() body: unknown) {
     const data = z
@@ -134,6 +138,7 @@ export class NotesController {
         doc: z.unknown().optional(),
       })
       .parse(body)
+    if (req.mini) simpleDocument.parse(data.doc ?? empty)
     const ownerId = req.owner
     return this.write(req, async (tx) => {
       await checkMove(tx, ownerId, null, data.parentId)
@@ -163,8 +168,15 @@ export class NotesController {
     return this.save(req, key, rev)
   }
 
+  @MiniAllowed()
+  @Post('notes/:id/append')
+  append(@Req() req: OwnerRequest, @Param('id') key: string) {
+    return this.save(req, key, undefined, true)
+  }
+
+  @MiniAllowed()
   @Put('notes/:id')
-  save(@Req() req: OwnerRequest, @Param('id') key: string, @Param('rev') rev?: string) {
+  save(@Req() req: OwnerRequest, @Param('id') key: string, @Param('rev') rev?: string, append = false) {
     const ownerId = req.owner
     return this.write(req, async (tx) => {
       const where = { id: id.parse(key), ownerId, deletedAt: null }
@@ -172,13 +184,28 @@ export class NotesController {
       if (!old) throw new NotFoundException()
       if (old.revision !== revision.parse(req.body?.baseRevision))
         throw new ConflictException({ code: 'REVISION_CONFLICT', currentRevision: old.revision })
-      const next = rev
-        ? await tx.version.findUnique({
-            where: {
-              noteId_revision: { noteId: key, revision: revision.parse(Number(rev)) },
+      if (req.mini && !append) {
+        if (!simpleDocument.safeParse(old.doc).success) throw new ConflictException({ code: 'APPEND_ONLY' })
+        simpleDocument.parse(req.body.doc)
+      }
+      const next = append
+        ? {
+            title: old.title,
+            doc: {
+              type: 'doc',
+              content: [
+                ...(old.doc as { content: unknown[] }).content,
+                ...simpleDocument.parse(req.body.doc).content,
+              ],
             },
-          })
-        : req.body
+          }
+        : rev
+          ? await tx.version.findUnique({
+              where: {
+                noteId_revision: { noteId: key, revision: revision.parse(Number(rev)) },
+              },
+            })
+          : req.body
       if (!next) throw new NotFoundException()
       const last = await tx.version.findFirst({ where: { noteId: key }, orderBy: { revision: 'desc' } })
       if (
@@ -203,6 +230,12 @@ export class NotesController {
         select: meta,
       })
     })
+  }
+
+  @MiniAllowed()
+  @Post('notes/:id/favorite')
+  favorite(@Req() req: OwnerRequest, @Param('id') key: string) {
+    return this.change(req, key, 'favorite')
   }
 
   @Patch('notes/:id/:action')
@@ -262,6 +295,7 @@ export class NotesController {
     })
   }
 
+  @MiniAllowed()
   @Post('assets')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
   async upload(@Req() req: OwnerRequest, @UploadedFile() file?: { buffer: Buffer }) {
@@ -290,6 +324,7 @@ export class NotesController {
     )
   }
 
+  @MiniAllowed()
   @Get('assets/:id')
   async image(@Req() req: OwnerRequest, @Param('id') key: string) {
     if (!(await this.db.asset.count({ where: { id: id.parse(key), ownerId: req.owner } })))

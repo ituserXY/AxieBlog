@@ -5,6 +5,7 @@ import { ArgumentsHost, Catch } from '@nestjs/common'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { ZodError } from 'zod'
 import { Database } from './db'
+import { WechatController } from './wechat'
 import { PublicController } from './publication'
 import { AuthController, PrivateGuard } from './auth'
 import { NotesController } from './notes'
@@ -48,7 +49,7 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController, AuthController, NotesController, PublicController],
+  controllers: [HealthController, AuthController, NotesController, PublicController, WechatController],
   providers: [Database, PrivateGuard],
 })
 class AppModule {}

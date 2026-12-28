@@ -38,6 +38,7 @@ import {
   CloudCheck,
   Save,
   Globe,
+  Smartphone,
 } from 'lucide-vue-next'
 import './studio.css'
 
@@ -489,6 +490,7 @@ onBeforeUnmount(() => {
         </button>
         <p v-if="!shown.length">暂无笔记</p>
       </nav>
+      <button @click="navigate(async()=>{panel='wechat'})"><Smartphone/> 微信小程序</button>
       <button @click="navigate(logout)"><LogOut /> 退出登录 · {{ user }}</button>
     </aside>
     <main>
@@ -570,8 +572,9 @@ onBeforeUnmount(() => {
       <PublishPanel v-if="panel==='publish' && current" :key="current.id" :note="current" :request="api" @close="panel=''" @done="navigate(async()=>{await list();await load(current!.id)})"/>
       <div v-else-if="panel" class="overlay" @click.self="panel = ''">
         <section class="dialog">
-          <button style="float: right" @click="panel = ''"><X /></button>
-          <template v-if="panel === 'move'"
+          <button aria-label="关闭" style="float: right" @click="panel = ''"><X /></button>
+          <WechatPanel v-if="panel==='wechat'" :request="api"/>
+          <template v-else-if="panel === 'move'"
             ><h3>移动至</h3>
             <select v-model="target">
               <option value="">根目录</option>

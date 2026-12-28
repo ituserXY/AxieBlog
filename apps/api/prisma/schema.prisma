@@ -8,25 +8,46 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  login        String    @unique
-  passwordHash String    @map("password_hash")
-  role         String    @unique @default("owner")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id           String         @id @default(uuid()) @db.Uuid
+  login        String         @unique
+  passwordHash String         @map("password_hash")
+  role         String         @unique @default("owner")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   sessions     Session[]
   notes        Note[]
   assets       Asset[]
+  binding      WechatBinding?
+  challenge    BindChallenge?
 
   @@map("users")
 }
 
 model Session {
+  mini    Boolean  @default(false)
   token   String   @id
   userId  String   @db.Uuid
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expires DateTime @db.Timestamptz(3)
 
   @@map("sessions")
+}
+
+model WechatBinding {
+  userId    String   @id @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  identity  String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("wechat_bindings")
+}
+
+model BindChallenge {
+  userId  String   @id @db.Uuid
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digest  String   @unique
+  expires DateTime @db.Timestamptz(3)
+
+  @@map("wechat_challenges")
 }
 
 model Note {

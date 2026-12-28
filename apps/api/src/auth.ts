@@ -11,6 +11,7 @@ import {
   Post,
   Req,
   Res,
+  SetMetadata,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common'
@@ -20,7 +21,9 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { Database } from './db'
 
-export type OwnerRequest = Request & { owner: string; token: string }
+export type OwnerRequest = Request & { owner: string; token: string; mini: boolean }
+const miniAccess = Symbol('miniAccess')
+export const MiniAllowed = () => SetMetadata(miniAccess, true)
 export const digest = (input: string) => createHash('sha256').update(input).digest('hex')
 const ttl = 7 * 86400000
 const site = new URL(process.env.SITE_URL || 'http://localhost:3000')
@@ -36,12 +39,18 @@ export class PrivateGuard implements CanActivate {
   constructor(@Inject(Database) private db: Database) {}
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest<OwnerRequest>()
-    checkOrigin(req)
-    const raw = req.headers.cookie?.match(/(?:^|; *)axie=([a-f0-9]{64})(?:;|$)/)?.[1]
+    const bearer = req.get('authorization')
+    const mini = bearer !== undefined
+    if (!mini) checkOrigin(req)
+    const raw = mini
+      ? bearer.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+      : req.headers.cookie?.match(/(?:^|; *)axie=([a-f0-9]{64})(?:;|$)/)?.[1]
     if (!raw) throw new UnauthorizedException()
     const token = digest(raw)
     const session = await this.db.session.findUnique({ where: { token } })
-    if (!session || session.expires <= new Date()) throw new UnauthorizedException()
+    if (!session || session.mini !== mini || session.expires <= new Date()) throw new UnauthorizedException()
+    if (mini && !Reflect.getMetadata(miniAccess, ctx.getHandler())) throw new ForbiddenException()
+    req.mini = mini
     req.owner = session.userId
     req.token = token
     return true
@@ -74,16 +83,18 @@ export class AuthController {
   }
 
   @UseGuards(PrivateGuard)
+  @MiniAllowed()
   @Get('me')
   me(@Req() req: OwnerRequest) {
     return this.db.user.findUniqueOrThrow({ where: { id: req.owner }, select: { login: true } })
   }
 
   @UseGuards(PrivateGuard)
+  @MiniAllowed()
   @Post('logout')
   async logout(@Req() req: OwnerRequest, @Res({ passthrough: true }) res: Response) {
     await this.db.session.deleteMany({ where: { token: req.token } })
-    res.clearCookie('axie', cookie)
+    if (!req.mini) res.clearCookie('axie', cookie)
     return { ok: true }
   }
 }

@@ -8,6 +8,7 @@
     "db:migrate": "node --env-file-if-exists=.env scripts/run.mjs migrate",
     "dev": "node --env-file-if-exists=.env scripts/run.mjs dev",
     "dev:mini": "node --env-file-if-exists=.env scripts/run.mjs mini",
+    "build:mini": "node --env-file-if-exists=.env scripts/mini-release.mjs",
     "build": "pnpm db:generate && pnpm -r --if-present build",
     "check": "pnpm build && pnpm -r --if-present typecheck && node --test scripts/*.test.mjs",
     "test:e2e": "node --env-file-if-exists=.env scripts/smoke.mjs"

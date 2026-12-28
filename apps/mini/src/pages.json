@@ -3,8 +3,79 @@
     {
       "path": "pages/index/index",
       "style": {
-        "navigationBarTitleText": "AxieBlog"
+        "navigationBarTitleText": "AxieBlog",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/articles/index",
+      "style": {
+        "navigationBarTitleText": "全部文章",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/quick/index",
+      "style": {
+        "navigationBarTitleText": "速记",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/mine/index",
+      "style": {
+        "navigationBarTitleText": "我的",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/post/index",
+      "style": {
+        "navigationBarTitleText": "阅读",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/library/index",
+      "style": {
+        "navigationBarTitleText": "我的笔记",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/edit/index",
+      "style": {
+        "navigationBarTitleText": "编辑笔记",
+        "enablePullDownRefresh": false
       }
     }
-  ]
+  ],
+  "globalStyle": {
+    "navigationBarBackgroundColor": "#fafbf7",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#fafbf7"
+  },
+  "tabBar": {
+    "color": "#6b7870",
+    "selectedColor": "#176b52",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/articles/index",
+        "text": "文章"
+      },
+      {
+        "pagePath": "pages/quick/index",
+        "text": "速记"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的"
+      }
+    ]
+  }
 }
