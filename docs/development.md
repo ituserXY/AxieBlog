@@ -1,6 +1,6 @@
 # AxieBlog 开发文档
 
-版本 0.4 · 配套[产品与系统设计](design.md)。本文保留完整目标方案，当前 M2 的验收范围及差异见[开发进度](progress.md)。
+版本 0.5 · 配套[产品与系统设计](design.md)。本文保留完整目标方案，当前 M3 的验收范围及差异见[开发进度](progress.md)。
 
 ## 1. 工程初始化
 
@@ -20,7 +20,7 @@ docs/                  设计及开发文档
 
 后端模块依赖方向为控制器 → 业务服务 → 数据访问层。public 模块只查询公开快照和站点资料。publish 模块负责从 notes 读取已确认的版本并写入快照。媒体授权由 media 模块统一判断。
 
-### M2 本地命令
+### M3 本地命令
 
 | 顺序 | 命令 | 成功条件 |
 | --- | --- | --- |
@@ -31,6 +31,7 @@ docs/                  设计及开发文档
 | 4a | `pnpm owner:create` | 首次创建唯一站主，密码长度 12 至 128 字符 |
 | 5 | `pnpm dev` | Web 3000，API 3001，Web 同源代理 /api/v1 |
 | 6 | `pnpm dev:mini` | 导入 apps/mini/dist/dev/mp-weixin 到微信开发者工具 |
+| 6a | `pnpm build:mini` | 使用配置的 AppID 与 HTTPS 域名生成真机联调工程，详见[微信联调手册](wechat.md) |
 | 7 | `pnpm check` 和 `pnpm test:e2e` | 静态检查、单测、构建与端到端测试通过 |
 
 第 2 步前从 .env.example 创建根目录 .env，详见 [README](../README.md)。VITE_API_BASE 是编译进小程序的公开地址，禁止写入密钥。
@@ -57,6 +58,24 @@ docs/                  设计及开发文档
 | GET /public/posts/:slug/assets/:id | 同时验证当前发布状态、slug 与随机公开图片 ID，响应为 WebP |
 
 永久链接限制为 72 位以内的小写字母、数字与连接用的短横线。分类和标签长度最多 32，每篇最多 8 个标签。摘要最多 240 字符。正文中的链接仅展示可见文字，图片不保留原始地址及编辑器属性。发布前仍须人工检查正文、截图和链接文字本身的隐私。
+
+### M3 实际接口约定
+
+路径均以 /api/v1 为前缀。站主网页沿用原会话，微信端使用独立的 Bearer 会话。服务端默认拒绝微信会话，仅允许标记为 MiniAllowed 的私人接口。笔记及上传写操作沿用 UUID 请求键。
+
+| 路径 | 身份及语义 |
+| --- | --- |
+| GET /auth/binding | 网页，检查配置和绑定状态，不返回 OpenID |
+| POST /auth/bind-codes | 网页，再次验证 password，生成 12 位十六进制绑定码。传 unlink 为 true 时解除绑定、清除未消费的绑定码并撤销全部小程序会话 |
+| POST /auth/wechat | 提交微信临时 code 和可选 bindCode。由 API 向微信交换身份，首次绑定须有有效绑定码。仅返回 token 与 expires |
+| GET /auth/me、POST /auth/logout | 当前客户端查看站主账号、注销当前会话 |
+| GET /notes、GET /notes/:id | 微信只看未回收的笔记，详情 editable 标识能否整篇编辑 |
+| POST /notes、PUT /notes/:id | 小程序创建或保存简单文档。保存带 baseRevision，复杂文档整篇覆盖返回 409 |
+| POST /notes/:id/append | 提交 baseRevision 和仅包含新增内容的 doc，后端保留原始标题和节点后再追加，旧版本返回 409 |
+| POST /notes/:id/favorite | 微信客户端传 favorite 布尔值，网页原有 PATCH 路径仍可用 |
+| POST /assets、GET /assets/:id | 上传和下载私人图片，鉴权头不写入图片 URL |
+
+数据表增加 wechat_bindings、wechat_challenges 与 sessions.mini。绑定按 AppID 与 OpenID 组合摘要唯一，站主行锁保护一次性消费。微信会话有效 12 小时，新登录撤销以前的微信会话，网页会话保持独立。测试替身仅由 scripts/smoke.mjs 在测试子进程内预加载。
 
 ## 2. 数据模型
 
