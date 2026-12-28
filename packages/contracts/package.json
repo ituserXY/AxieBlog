@@ -1,0 +1,5 @@
+{
+  "name": "@axie/contracts",
+  "private": true,
+  "types": "./index.d.ts"
+}

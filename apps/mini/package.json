@@ -1,0 +1,24 @@
+{
+  "name": "@axie/mini",
+  "private": true,
+  "scripts": {
+    "build": "uni build -p mp-weixin",
+    "dev": "uni -p mp-weixin",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@axie/contracts": "workspace:*",
+    "vue": "3.4.21",
+    "@dcloudio/uni-app": "3.0.0-5030920261208001",
+    "@dcloudio/uni-components": "3.0.0-5030920261208001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-5030920261208001"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3",
+    "@dcloudio/types": "3.4.31",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208001",
+    "@vue/runtime-core": "3.4.21",
+    "vite": "5.2.8",
+    "vue-tsc": "2.2.12"
+  }
+}

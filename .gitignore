@@ -17,3 +17,6 @@ project.private.config.json
 *.dump
 .DS_Store
 Thumbs.db
+
+.tools/
+*.tsbuildinfo

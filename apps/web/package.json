@@ -1,0 +1,22 @@
+{
+  "name": "@axie/web",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@axie/contracts": "workspace:*",
+    "nuxt": "^4",
+    "vue": "^3.5.21",
+    "@tiptap/vue-3": "^3",
+    "@tiptap/starter-kit": "^3"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3",
+    "vue-tsc": "^3",
+    "@types/node": "^24"
+  }
+}
