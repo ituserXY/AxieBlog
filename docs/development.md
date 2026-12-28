@@ -1,6 +1,6 @@
 # AxieBlog 开发文档
 
-版本 0.3 · 配套[产品与系统设计](design.md)。本文保留完整目标方案，当前 M1 的验收范围及差异见[开发进度](progress.md)。
+版本 0.4 · 配套[产品与系统设计](design.md)。本文保留完整目标方案，当前 M2 的验收范围及差异见[开发进度](progress.md)。
 
 ## 1. 工程初始化
 
@@ -20,7 +20,7 @@ docs/                  设计及开发文档
 
 后端模块依赖方向为控制器 → 业务服务 → 数据访问层。public 模块只查询公开快照和站点资料。publish 模块负责从 notes 读取已确认的版本并写入快照。媒体授权由 media 模块统一判断。
 
-### M1 本地命令
+### M2 本地命令
 
 | 顺序 | 命令 | 成功条件 |
 | --- | --- | --- |
@@ -42,6 +42,22 @@ docs/                  设计及开发文档
 - POST /api/v1/assets 使用 multipart 的 file 字段，支持 PNG、JPEG、WebP，单图不超过 10 MiB 和 2400 万像素。响应中的 src 为鉴权相对路径。当前文档仅支持同源图片。部署时需同时备份 PostgreSQL 与 UPLOAD_ROOT。
 - 工作台正文只接受支持的 Tiptap 节点，JSON 请求上限 2 MiB。第一版使用同一站主行锁串行处理写入，通过 revision 冲突检查避免覆盖其他会话。回收和恢复按整棵子树执行，删除与恢复接口返回受影响的 count。
 
+### M2 实际接口约定
+
+以下路径统一加 /api/v1。管理接口沿用工作台会话、来源校验和写请求键。浏览器通过 Nuxt 同源代理访问。站点地图位于 /sitemap.xml，生产环境需设置 Web 进程的 SITE_URL。
+
+| 路径 | 请求与结果 |
+| --- | --- |
+| POST /notes/:id/preview | 传 baseRevision、generation（首次为 0）、slug、category、tags、pinned、summary。返回经过筛选的正文树、图片清单 images 和预览摘要 token，仅供站主使用 |
+| POST /notes/:id/publish | 重传相同设置并附 token 与 approved 数组，后者须包含清单中全部路径。成功返回 slug、sourceRevision |
+| POST /posts/:id/withdraw | 传当前 generation。撤回使公开查询返回 404，重发沿用原链接 |
+| GET /public/posts | q 搜索标题、摘要和正文，tag 与 category 精确过滤。按置顶和首次发布时间排序，page 从 1 起，每页 12 篇，返回 items、total、page |
+| GET /public/archive | 仅返回已发布条目的基础信息，供归档、标签导航及站点地图使用 |
+| GET /public/posts/:slug | 返回公开元数据、白名单正文树和相邻文章，不返回笔记 ID 或私人图片路径 |
+| GET /public/posts/:slug/assets/:id | 同时验证当前发布状态、slug 与随机公开图片 ID，响应为 WebP |
+
+永久链接限制为 72 位以内的小写字母、数字与连接用的短横线。分类和标签长度最多 32，每篇最多 8 个标签。摘要最多 240 字符。正文中的链接仅展示可见文字，图片不保留原始地址及编辑器属性。发布前仍须人工检查正文、截图和链接文字本身的隐私。
+
 ## 2. 数据模型
 
 主键默认 UUID，时间为 timestamptz，统一使用 UTC。表名采用 snake_case。数据库迁移带唯一约束、外键和检查条件。
@@ -57,7 +73,7 @@ docs/                  设计及开发文档
 | posts | note_id 唯一、slug 唯一、state、source_revision、title、summary、public_doc、plain_text、tags、pinned、published_at、updated_at |
 | assets | owner_id、storage_key 唯一、mime、bytes、sha256、state、created_at |
 | asset_refs | asset_id、note_id 或 version_id，二者恰有一个非空，随引用更新 |
-| post_assets | post_id、public_id、storage_key、mime，唯一 (post_id, public_id)，使用独立公开副本 |
+| public_images | M2 使用 id、postId、data，独立 WebP 副本与文章同事务写入 PostgreSQL，每篇合计最多 24 MiB |
 | mutations | user_id、request_id、payload_hash、result、expires_at，唯一 (user_id, request_id) |
 
 为 notes(owner_id, parent_id, position)、notes(owner_id, updated_at)、posts(state, pinned, published_at, id) 建索引。中文检索首版采用参数化子串匹配，评估 pg_trgm 的 GIN 索引加速，短词回退到限定范围扫描。私人查询先限定 owner_id 和未删除状态，公开查询只使用已发布 posts。标签从公开快照聚合。
@@ -120,9 +136,9 @@ docs/                  设计及开发文档
 ### 发布事务
 
 1. 预览接口从指定 revision 构建公开文档和资源清单，返回与版本、slug、摘要、标签、资源清单绑定的预览摘要。
-2. 发布时重新计算并比对摘要，检查资源归属、逐项授权及 slug。将公开副本写入新存储键，全部成功后进入事务。
-3. 锁定笔记并再次验证版本，写历史快照，原子替换 posts 和 post_assets。事务失败保持旧发布内容可读，后台回收孤立文件。
-4. 公开页面和资源首版禁止共享缓存，每次校验发布状态。撤回立即切换 state，旧公开资源失去关联。异步清理不得触及私人原件。
+2. 发布时取得与笔记写操作相同的站主行锁，复核笔记版本、发布代数与预览摘要，检查图片归属、逐项授权及 slug。同一时刻只有一篇置顶文章。
+3. 在事务内读取已转码的私人 WebP，生成随机公开 ID，写历史快照并原子替换 posts 和 public_images。事务失败保持旧发布内容可读。更新后旧图片 ID 立即失效。
+4. 每次公开查询校验 live 状态。撤回时设为 false，同事务删除图片副本。私人文件不受影响。部署代理和 CDN 不应缓存公开页面或媒体响应。
 
 ## 5. 里程碑与测试门槛
 
