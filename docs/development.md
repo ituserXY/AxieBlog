@@ -1,6 +1,6 @@
 # AxieBlog 开发文档
 
-版本 0.2 · 配套[产品与系统设计](design.md)。本文保留完整目标方案，已实现范围见[开发进度](progress.md)。M0 仅开放就绪接口，数据库仅建立站主表。
+版本 0.3 · 配套[产品与系统设计](design.md)。本文保留完整目标方案，当前 M1 的验收范围及差异见[开发进度](progress.md)。
 
 ## 1. 工程初始化
 
@@ -20,7 +20,7 @@ docs/                  设计及开发文档
 
 后端模块依赖方向为控制器 → 业务服务 → 数据访问层。public 模块只查询公开快照和站点资料。publish 模块负责从 notes 读取已确认的版本并写入快照。媒体授权由 media 模块统一判断。
 
-### M0 本地命令
+### M1 本地命令
 
 | 顺序 | 命令 | 成功条件 |
 | --- | --- | --- |
@@ -28,11 +28,19 @@ docs/                  设计及开发文档
 | 2 | `docker compose --env-file .env -f infra/compose.dev.yml up -d --wait db` | 本机测试库健康 |
 | 3 | `pnpm db:generate` | Prisma Client 生成 |
 | 4 | `pnpm db:migrate` | 已提交的迁移全部应用 |
-| 5 | `pnpm dev` | Web 3000，API 3001，Web 代理就绪接口 |
+| 4a | `pnpm owner:create` | 首次创建唯一站主，密码长度 12 至 128 字符 |
+| 5 | `pnpm dev` | Web 3000，API 3001，Web 同源代理 /api/v1 |
 | 6 | `pnpm dev:mini` | 导入 apps/mini/dist/dev/mp-weixin 到微信开发者工具 |
 | 7 | `pnpm check` 和 `pnpm test:e2e` | 静态检查、单测、构建与端到端测试通过 |
 
-第 2 步前从 .env.example 创建根目录 .env，详见 [README](../README.md)。VITE_API_BASE 是编译进小程序的公开地址，禁止写入密钥。站主创建命令和登录安排在 M1。
+第 2 步前从 .env.example 创建根目录 .env，详见 [README](../README.md)。VITE_API_BASE 是编译进小程序的公开地址，禁止写入密钥。
+
+### M1 实际接口约定
+
+- 站主使用同源网页会话。写请求需匹配 SITE_URL 的 Origin 并携带 X-Axie 值 studio。笔记和图片写请求另需 UUID 格式的 Idempotency-Key。会话 Cookie 有效期 7 天，HTTPS 来源启用 Secure。
+- GET /api/v1/notes 返回所有笔记元数据数组，含回收站，网页按标题过滤。正文通过单条 GET 获取。创建、保存、移动和收藏仅返回元数据。移动传 parentId，收藏传 favorite。恢复指定历史版本时传 baseRevision。
+- POST /api/v1/assets 使用 multipart 的 file 字段，支持 PNG、JPEG、WebP，单图不超过 10 MiB 和 2400 万像素。响应中的 src 为鉴权相对路径。当前文档仅支持同源图片。部署时需同时备份 PostgreSQL 与 UPLOAD_ROOT。
+- 工作台正文只接受支持的 Tiptap 节点，JSON 请求上限 2 MiB。第一版使用同一站主行锁串行处理写入，通过 revision 冲突检查避免覆盖其他会话。回收和恢复按整棵子树执行，删除与恢复接口返回受影响的 count。
 
 ## 2. 数据模型
 
