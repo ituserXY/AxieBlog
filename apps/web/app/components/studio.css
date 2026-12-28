@@ -1,0 +1,406 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #243730;
+  font:
+    15px/1.6 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+.brand,
+header,
+small,
+.tools,
+.search,
+.crumb,
+[role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 8px 10px;
+  cursor: pointer;
+  border-radius: 8px;
+  justify-content: center;
+}
+button:hover,
+.selected {
+  background: #e3eee7;
+  color: #176b52;
+}
+button:disabled {
+  opacity: 0.55;
+}
+button svg,
+small svg,
+.search svg,
+header svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.primary {
+  color: white;
+  background: #176b52;
+  padding: 12px 20px;
+  font-weight: 600;
+}
+.primary:hover {
+  background: #104f40;
+  color: white;
+}
+.brand {
+  font:
+    bold 26px Georgia,
+    serif;
+  letter-spacing: -1px;
+  color: #134d3e;
+}
+.brand svg {
+  stroke-width: 2.3;
+}
+small,
+[role='status'] {
+  color: #64796e;
+  font-size: 13px;
+}
+.gate {
+  display: grid;
+  grid-template-columns: 48% 52%;
+  min-height: 100dvh;
+  background: #fcfcf9;
+  padding: 18px;
+}
+.land {
+  position: relative;
+  background: linear-gradient(#e1ede2, #f7edcf);
+  border-radius: 22px;
+  overflow: hidden;
+  padding: 6%;
+}
+.land > svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 66%;
+}
+.intro {
+  position: relative;
+  z-index: 1;
+  margin: 14% 5%;
+}
+.intro small {
+  font: bold 11px monospace;
+  letter-spacing: 3px;
+}
+h1 {
+  font:
+    600 clamp(36px, 4vw, 78px)/1.36 Georgia,
+    'Songti SC',
+    serif;
+  letter-spacing: 0.08em;
+  color: #194c3e;
+  margin: 22px 0;
+}
+.gate form {
+  width: min(360px, 80%);
+  margin: auto;
+}
+.gate h2,
+.empty h2 {
+  font-size: 30px;
+  letter-spacing: -0.04em;
+  margin: 12px 0 34px;
+}
+.gate label {
+  display: block;
+  margin: 20px 0;
+  font-weight: 500;
+}
+.gate input,
+select {
+  display: block;
+  border: 1px solid #d8ded8;
+  border-radius: 9px;
+  background: white;
+  padding: 12px 14px;
+  margin-top: 8px;
+  width: 100%;
+}
+.gate input:focus,
+select:focus {
+  outline: 2px solid #176b52;
+}
+.gate button {
+  width: 100%;
+  margin-top: 32px;
+}
+.workspace {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+}
+aside {
+  width: 254px;
+  flex: none;
+  background: #f6f8f5;
+  border-right: 1px solid #e5ebe6;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 15px 16px;
+  gap: 3px;
+}
+aside .brand {
+  margin: 2px 8px 26px;
+}
+aside button:not(.primary) {
+  justify-content: flex-start;
+  font-size: 14px;
+}
+aside small {
+  margin: 24px 10px 8px;
+}
+.search {
+  margin: 12px 0;
+  padding: 7px 10px;
+  background: white;
+  border: 1px solid #e1e7e1;
+  border-radius: 8px;
+  color: #66786e;
+}
+.search input {
+  border: 0;
+  outline: none;
+  background: none;
+  width: 100%;
+  font-size: 14px;
+}
+nav {
+  flex: 1;
+  overflow: auto;
+}
+nav button {
+  width: 100%;
+}
+nav span,
+.crumb {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+nav p,
+.empty p {
+  color: #78837d;
+  font-size: 14px;
+}
+nav p {
+  padding-left: 10px;
+}
+main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+header {
+  padding: 12px 22px;
+  border-bottom: 1px solid #e8ede8;
+  gap: 3px;
+  color: #5a6a62;
+  font-size: 14px;
+}
+.crumb {
+  flex: 1;
+  min-width: 0;
+}
+[role='status'] {
+  margin-right: 14px;
+  white-space: nowrap;
+}
+[role='alert'] {
+  background: #fff3df;
+  padding: 12px;
+  color: #914622;
+}
+[role='alert'] button {
+  display: inline-flex;
+  text-decoration: underline;
+}
+.empty,
+.loading {
+  display: grid;
+  justify-items: center;
+  margin: 22vh auto;
+  color: #176b52;
+}
+.empty h2 {
+  margin: 14px 0 0;
+  color: #243730;
+  font-size: 24px;
+}
+.empty button {
+  margin-top: 15px;
+}
+article {
+  max-width: 832px;
+  padding: clamp(32px, 7vh, 84px) 32px;
+  margin: auto;
+}
+.title {
+  display: block;
+  border: 0;
+  outline: 0;
+  font-weight: 700;
+  font-size: clamp(28px, 3vw, 38px);
+  width: 100%;
+  margin-bottom: 12px;
+}
+.tools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-wrap: wrap;
+  margin: 25px 0 12px;
+  padding: 6px;
+  border-radius: 10px;
+  gap: 2px;
+  background: #f5f7f4;
+  color: #46584d;
+}
+.tiptap {
+  outline: 0;
+  min-height: 48vh;
+  font-size: 17px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.tiptap img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.tiptap pre {
+  background: #203a34;
+  color: white;
+  padding: 18px;
+  white-space: pre-wrap;
+  border-radius: 10px;
+}
+.tiptap blockquote {
+  border-left: 3px solid #80ab98;
+  margin: 0;
+  padding-left: 20px;
+  color: #537468;
+}
+.tiptap table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
+.tiptap td,
+.tiptap th {
+  border: 1px solid #d3e0d9;
+  padding: 4px 10px;
+}
+.tiptap th {
+  background: #eff5ef;
+}
+.tiptap ul[data-type='taskList'] {
+  padding: 0;
+  list-style: none;
+}
+.tiptap li[data-type='taskItem'],
+.tiptap ul[data-type='taskList'] > li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tiptap li p {
+  margin: 0;
+}
+.overlay,
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: #102f2840;
+  display: grid;
+  place-items: center;
+}
+.dialog {
+  padding: 24px;
+  width: min(390px, 94%);
+  max-height: 75vh;
+  overflow: auto;
+  background: white;
+  border-radius: 16px;
+}
+.dialog h3 {
+  margin: 4px 0 18px;
+}
+.dialog button.primary {
+  margin-top: 18px;
+}
+.mobile {
+  display: none;
+}
+@media (max-width: 760px) {
+  .mobile {
+    display: flex;
+  }
+  .land,
+  .crumb {
+    display: none;
+  }
+  .gate {
+    display: flex;
+    padding: 0;
+  }
+  .gate .brand {
+    margin-bottom: 52px;
+  }
+  aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 5;
+    display: none;
+  }
+  aside.open {
+    display: flex;
+  }
+  aside .brand button {
+    margin-left: auto;
+  }
+  header {
+    padding: 10px 5px;
+    gap: 0;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  header button {
+    padding: 9px 7px;
+  }
+  [role='status'] {
+    margin: 0;
+    font-size: 12px;
+    gap: 3px;
+  }
+  article {
+    padding: 28px 18px;
+  }
+  .tools button {
+    padding: 8px;
+  }
+}

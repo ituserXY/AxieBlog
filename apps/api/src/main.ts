@@ -1,15 +1,22 @@
 import 'reflect-metadata'
-import { Controller, Get, Inject, Injectable, Module, ServiceUnavailableException } from '@nestjs/common'
+import { Controller, Get, Inject, Module, ServiceUnavailableException } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
-import { PrismaClient } from '@prisma/client'
+import { ArgumentsHost, Catch } from '@nestjs/common'
+import type { NestExpressApplication } from '@nestjs/platform-express'
+import { ZodError } from 'zod'
+import { Database } from './db'
+import { AuthController, PrivateGuard } from './auth'
+import { NotesController } from './notes'
 import { mkdir, writeFile, unlink } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { Readiness } from '@axie/contracts'
 
-@Injectable()
-class Database extends PrismaClient {
-  async onModuleDestroy() { await this.$disconnect() }
+@Catch(ZodError)
+class InvalidRequest {
+  catch(_: ZodError, host: ArgumentsHost) {
+    host.switchToHttp().getResponse().status(400).json({ code: 'INVALID_INPUT' })
+  }
 }
 
 async function probeStorage() {
@@ -29,7 +36,7 @@ class HealthController {
   async ready(): Promise<Readiness> {
     const [database, storage] = await Promise.allSettled([
       this.db.$queryRaw`SELECT 1 FROM "users" LIMIT 0`,
-      probeStorage()
+      probeStorage(),
     ])
     const checks = { database: database.status === 'fulfilled', storage: storage.status === 'fulfilled' }
     if (!checks.database || !checks.storage) {
@@ -39,11 +46,20 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController], providers: [Database] })
+@Module({
+  controllers: [HealthController, AuthController, NotesController],
+  providers: [Database, PrivateGuard],
+})
 class AppModule {}
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  app.useBodyParser('json', { limit: '2mb' })
+  app.use((_req: unknown, res: import('express').Response, next: () => void) => {
+    res.set('Cache-Control', 'private, no-store')
+    next()
+  })
+  app.useGlobalFilters(new InvalidRequest())
   app.enableShutdownHooks()
   await app.listen(Number(process.env.API_PORT || 3001), '127.0.0.1')
 }

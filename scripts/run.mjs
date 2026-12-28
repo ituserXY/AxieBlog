@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 
 const commands = {
+  owner: ['--filter', '@axie/api', 'exec', 'tsx', 'src/owner.ts'],
   dev: ['--parallel', '--filter', '@axie/web', '--filter', '@axie/api', 'dev'],
   migrate: ['--filter', '@axie/api', 'exec', 'prisma', 'migrate', 'deploy'],
   mini: ['--filter', '@axie/mini', 'dev']

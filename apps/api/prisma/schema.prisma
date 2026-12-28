@@ -8,11 +8,75 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  login        String   @unique
-  passwordHash String   @map("password_hash")
-  role         String   @default("owner") @unique
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id           String    @id @default(uuid()) @db.Uuid
+  login        String    @unique
+  passwordHash String    @map("password_hash")
+  role         String    @unique @default("owner")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sessions     Session[]
+  notes        Note[]
+  assets       Asset[]
 
   @@map("users")
+}
+
+model Session {
+  token   String   @id
+  userId  String   @db.Uuid
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires DateTime @db.Timestamptz(3)
+
+  @@map("sessions")
+}
+
+model Note {
+  id        String    @id @default(uuid()) @db.Uuid
+  ownerId   String    @db.Uuid
+  owner     User      @relation(fields: [ownerId], references: [id])
+  parentId  String?   @db.Uuid
+  parent    Note?     @relation("tree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Note[]    @relation("tree")
+  title     String
+  doc       Json
+  text      String
+  revision  Int       @default(1)
+  favorite  Boolean   @default(false)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+  batch     String?   @db.Uuid
+  versions  Version[]
+
+  @@index([ownerId, updatedAt])
+  @@index([parentId])
+  @@map("notes")
+}
+
+model Version {
+  noteId    String   @db.Uuid
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  revision  Int
+  title     String
+  doc       Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([noteId, revision])
+  @@map("note_versions")
+}
+
+model Asset {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @db.Uuid
+  owner     User     @relation(fields: [ownerId], references: [id])
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("assets")
+}
+
+model Mutation {
+  key       String   @id
+  digest    String
+  result    Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("mutations")
 }
