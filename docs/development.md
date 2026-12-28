@@ -1,6 +1,6 @@
 # AxieBlog 开发文档
 
-版本 0.1 · 配套[产品与系统设计](design.md)。当前仓库处于设计阶段，以下路径、接口和命令是待实现的工程约定。尚无可运行应用。
+版本 0.2 · 配套[产品与系统设计](design.md)。本文保留完整目标方案，已实现范围见[开发进度](progress.md)。M0 仅开放就绪接口，数据库仅建立站主表。
 
 ## 1. 工程初始化
 
@@ -20,19 +20,19 @@ docs/                  设计及开发文档
 
 后端模块依赖方向为控制器 → 业务服务 → 数据访问层。public 模块只查询公开快照和站点资料。publish 模块负责从 notes 读取已确认的版本并写入快照。媒体授权由 media 模块统一判断。
 
-### 计划提供的本地命令
+### M0 本地命令
 
 | 顺序 | 命令 | 成功条件 |
 | --- | --- | --- |
 | 1 | `pnpm install --frozen-lockfile` | 依赖版本与锁文件一致 |
-| 2 | `docker compose -f infra/compose.dev.yml up -d db` | 本机测试库健康 |
-| 3 | `pnpm db:migrate` | 已提交的迁移全部应用 |
-| 4 | `pnpm owner:create` | 交互创建唯一站主，禁止默认密码 |
-| 5 | `pnpm dev` | Web 3000，API 3001，Web 代理 /api |
+| 2 | `docker compose --env-file .env -f infra/compose.dev.yml up -d --wait db` | 本机测试库健康 |
+| 3 | `pnpm db:generate` | Prisma Client 生成 |
+| 4 | `pnpm db:migrate` | 已提交的迁移全部应用 |
+| 5 | `pnpm dev` | Web 3000，API 3001，Web 代理就绪接口 |
 | 6 | `pnpm dev:mini` | 导入 apps/mini/dist/dev/mp-weixin 到微信开发者工具 |
 | 7 | `pnpm check` 和 `pnpm test:e2e` | 静态检查、单测、构建与端到端测试通过 |
 
-第 2 步前从未来的 .env.example 创建本机 .env。配置 DATABASE_URL、SITE_URL、SESSION_SECRET、WECHAT_APP_ID、WECHAT_APP_SECRET、UPLOAD_ROOT、BACKUP_TARGET。仅公开站点地址和小程序 AppID 可进入客户端。未配置微信密钥时允许单独启动网页，微信登录明确返回不可用。真机使用可访问的测试 HTTPS 域名。
+第 2 步前从 .env.example 创建根目录 .env，详见 [README](../README.md)。VITE_API_BASE 是编译进小程序的公开地址，禁止写入密钥。站主创建命令和登录安排在 M1。
 
 ## 2. 数据模型
 
