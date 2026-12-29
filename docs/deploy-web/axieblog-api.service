@@ -1,0 +1,25 @@
+[Unit]
+Description=AxieBlog API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=axieblog
+Group=axieblog
+WorkingDirectory=/srv/axieblog/app
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/axieblog/api.env
+ExecStart=/opt/axie-node/bin/node /srv/axieblog/app/apps/api/dist/main.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/axieblog/uploads
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,9 @@
 # AxieBlog 开发进度
 
+## M4 准备 · 网页端部署文档
+
+[单机部署指南](deploy-web/README.md) 已加入 API 和 Web 的 systemd 模板、HTTP 证书验证配置、Nginx HTTPS 配置、备份恢复与验收步骤。已完成本地 API 和 Web 单独构建、Bash 代码块及 Nginx 模板语法解析、文档链接和构建入口检查。尚未在目标 Linux 主机执行安装、systemd 启动、证书申请或恢复演练，M4 仍待实际部署验收。
+
 ## M3 · 微信小程序与双端同步 · 2026-12-28
 
 代码提交 [0b3314e](https://github.com/ituserXY/AxieBlog/commit/0b3314e) · [GitHub CI 已通过](https://github.com/ituserXY/AxieBlog/actions/runs/52298281164) · [微信联调手册](wechat.md)
